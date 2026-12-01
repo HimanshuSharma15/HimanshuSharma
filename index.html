@@ -402,16 +402,21 @@ flex-wrap:wrap;
 @media(max-width:860px){
 .hero{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:104px}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.links a:not(:last-child){display:none}
 .tunnel-head{top:84px}
 }
 @media(max-width:520px){
+.nav-in{flex-wrap:wrap;gap:8px 12px}
+.links{order:3;width:100%;justify-content:space-between;margin-left:0;gap:12px}
+.links a{font-size:13px}
+#tc{margin-left:auto}
+.hero{padding-top:120px;padding-bottom:48px;gap:16px}
 .grid{grid-template-columns:1fr}
 .tile:nth-child(3n+2) .art{aspect-ratio:4/5}
-.track{grid-template-columns:38px minmax(0,1fr)}
+.track{grid-template-columns:38px minmax(0,1fr);transform:translateX(calc(var(--c,0)*var(--k,1)*18px))}
 .scene3d{bottom:190px}
 .lane{gap:5px;padding:5px}
 .clip{padding:0 9px;font-size:12px}
+.contact{padding:64px 0}
 }
 @media(prefers-reduced-motion:reduce){
 html{scroll-behavior:auto}
