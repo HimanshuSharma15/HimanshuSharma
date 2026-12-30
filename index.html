@@ -1,0 +1,2080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Himanshu — 3D Video Editing &amp; Motion Design Portfolio</title>
+<meta name="description" content="Dark, cinematic 3D portfolio for Himanshu — video editing, motion design, and 3D artistry. Scroll to inspect and explode the cinema prime lens." />
+<meta name="theme-color" content="#120e0d" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@300;400;500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #120e0d;
+    --bg-deep: #0b0808;
+    --text: #f4efea;
+    --soft: #c9bab0;
+    --glow: #ffd9c2;
+    --copper: #e3a87c;
+    --divider: rgba(244, 226, 212, 0.32);
+    --pill-bg: rgba(54, 40, 35, 0.62);
+    --panel-bg: rgba(38, 28, 24, 0.86);
+    --ease: cubic-bezier(0.16, 0.8, 0.2, 1);
+    --u: min(calc(100vw / 1440), calc(100svh / 900));
+    --pad: clamp(20px, calc(44 * var(--u)), 68px);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    font-weight: 500;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar { display: none; }
+
+  body {
+    height: 520svh;
+    position: relative;
+  }
+
+  /* Fixed viewport stage */
+  .stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100svh;
+    overflow: hidden;
+    background:
+      radial-gradient(68% 62% at 50% 48%, rgba(74, 45, 34, 0.42) 0%, rgba(24, 17, 15, 0.88) 58%, #0d0a09 100%);
+  }
+
+  /* Subtle film grain */
+  .grain {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+
+  /* Fallback ambient lens silhouette when WebGL is unavailable */
+  .fallback-visual {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.6s var(--ease);
+  }
+  html.no-3d .fallback-visual { opacity: 1; }
+  .fallback-ring {
+    width: min(46vw, 380px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 217, 194, 0.35);
+    background: radial-gradient(circle at 42% 38%, rgba(255, 196, 154, 0.25), rgba(50, 32, 26, 0.6) 45%, rgba(12, 9, 8, 0.95) 75%);
+    box-shadow: 0 0 90px rgba(227, 168, 124, 0.16), inset 0 0 40px rgba(120, 195, 230, 0.14);
+  }
+
+  canvas#scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+    touch-action: pan-y;
+    opacity: 0;
+    transition: opacity 0.8s var(--ease);
+  }
+  html.is-3d canvas#scene { opacity: 1; }
+  html.no-3d canvas#scene { display: none; }
+
+  /* Progress scroll arc SVG overlay */
+  .arc-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Leader lines SVG */
+  .leaders-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* UI Layer */
+  .ui {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .ui button, .ui a { pointer-events: auto; }
+
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  button:focus-visible, a:focus-visible {
+    outline: 1.5px solid var(--glow);
+    outline-offset: 4px;
+  }
+
+  /* Top Navigation Bar */
+  .topbar {
+    position: absolute;
+    top: calc(26 * var(--u) + 6px);
+    left: var(--pad);
+    right: var(--pad);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+    opacity: 0;
+    transform: translateY(-20px);
+    transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
+  }
+  body.entered .topbar {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .menu-wrap {
+    position: relative;
+  }
+
+  .menu-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: max(150px, calc(310 * var(--u)));
+    height: max(44px, calc(47 * var(--u)));
+    padding: 0 max(16px, calc(24 * var(--u)));
+    border-radius: 26px;
+    background: var(--pill-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: inset 0 0 0 1px rgba(255, 226, 206, 0.22);
+    font-size: clamp(13px, calc(16 * var(--u)), 20px);
+    letter-spacing: 0.08em;
+    transition: background 0.35s var(--ease), box-shadow 0.35s var(--ease);
+  }
+  .menu-pill:hover {
+    background: rgba(76, 56, 48, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(255, 217, 194, 0.45);
+  }
+
+  .dots-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 3.5px);
+    gap: 6px 7px;
+  }
+  .dots-grid span {
+    width: 3.5px;
+    height: 3.5px;
+    border-radius: 50%;
+    background: var(--glow);
+    transition: transform 0.4s var(--ease), opacity 0.4s var(--ease);
+  }
+  .menu-pill:hover .dots-grid span:nth-child(odd) {
+    transform: scale(1.4);
+    opacity: 0.65;
+  }
+
+  /* Dropdown Menu */
+  .menu-dropdown {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    width: max(240px, calc(310 * var(--u)));
+    padding: 22px 24px 24px;
+    border-radius: 24px;
+    background: rgba(34, 24, 21, 0.88);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: inset 0 0 0 1px rgba(255, 226, 206, 0.2), 0 24px 60px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.42s var(--ease), transform 0.45s var(--ease), visibility 0.45s;
+  }
+  .menu-dropdown.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+    visibility: visible;
+  }
+  .menu-divider {
+    height: 1px;
+    background: var(--divider);
+    margin-bottom: 16px;
+    transform-origin: left;
+    transform: scaleX(0);
+    transition: transform 0.55s var(--ease);
+  }
+  .menu-dropdown.open .menu-divider { transform: scaleX(1); }
+
+  .menu-links {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .menu-link {
+    text-align: left;
+    font-size: clamp(20px, calc(28 * var(--u)), 36px);
+    letter-spacing: -0.025em;
+    color: var(--soft);
+    padding: 4px 0;
+    transition: transform 0.35s var(--ease), color 0.3s var(--ease);
+  }
+  .menu-link:hover, .menu-link.active {
+    color: var(--text);
+    transform: translateX(10px);
+  }
+  .menu-specs-btn {
+    margin-top: 18px;
+    font-family: 'Azeret Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.09em;
+    color: var(--glow);
+    text-align: left;
+    padding: 6px 0;
+  }
+
+  /* Sound toggle */
+  .sound-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    height: 44px;
+    padding: 0 12px;
+    font-size: clamp(13px, calc(16 * var(--u)), 20px);
+    color: var(--soft);
+    transition: color 0.3s ease;
+  }
+  .sound-btn:hover, .sound-btn.on { color: var(--text); }
+  .sound-wave {
+    width: 32px;
+    height: 16px;
+    overflow: visible;
+  }
+  .sound-wave path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+  }
+
+  /* Brand mark */
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    font-size: clamp(15px, calc(20 * var(--u)), 26px);
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .brand-mark {
+    width: 24px;
+    height: 18px;
+    transition: transform 0.8s var(--ease);
+  }
+  .brand:hover .brand-mark { transform: rotate(180deg); }
+
+  /* Section Headlines & Copy */
+  .story-copy {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .headline-block {
+    position: absolute;
+    left: calc(var(--pad) + 10 * var(--u));
+    bottom: clamp(86px, calc(52 * var(--u)), 110px);
+    max-width: min(56vw, 680px);
+    text-shadow: 0 0 16px rgba(18, 14, 13, 0.95), 0 0 4px rgba(18, 14, 13, 0.9);
+  }
+
+  .story-h {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    margin: 0;
+    font-size: clamp(32px, calc(56 * var(--u)), 84px);
+    font-weight: 500;
+    line-height: 1.07;
+    letter-spacing: -0.028em;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.65s var(--ease), transform 0.75s var(--ease);
+    pointer-events: none;
+  }
+  .story-h.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .side-copy-block {
+    position: absolute;
+    right: var(--pad);
+    top: 50%;
+    transform: translateY(-10%);
+    width: max(195px, calc(230 * var(--u)));
+    text-shadow: 0 0 14px rgba(18, 14, 13, 0.95);
+  }
+
+  .story-p {
+    position: absolute;
+    right: 0;
+    top: 0;
+    margin: 0;
+    font-size: clamp(14px, calc(18 * var(--u)), 22px);
+    line-height: 1.38;
+    letter-spacing: -0.01em;
+    color: var(--soft);
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.55s var(--ease), transform 0.65s var(--ease);
+  }
+  .story-p.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .eyebrow-tag {
+    display: inline-block;
+    font-family: 'Azeret Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--copper);
+    margin-bottom: 10px;
+  }
+
+  /* Bottom Bar */
+  .bottom-center {
+    position: absolute;
+    left: 50%;
+    bottom: clamp(22px, calc(38 * var(--u)), 48px);
+    transform: translateX(-50%);
+    z-index: 15;
+    opacity: 0;
+    transition: opacity 0.9s var(--ease) 0.25s;
+  }
+  body.entered .bottom-center { opacity: 1; }
+
+  .mono-btn {
+    font-family: 'Azeret Mono', monospace;
+    font-size: clamp(11.5px, calc(14 * var(--u)), 16px);
+    letter-spacing: 0.08em;
+    color: var(--text);
+    height: 44px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-shadow: 0 0 10px rgba(18, 14, 13, 0.95);
+    transition: color 0.3s ease;
+  }
+  .mono-btn .brk {
+    display: inline-block;
+    transition: transform 0.35s var(--ease);
+  }
+  .mono-btn:hover { color: var(--glow); }
+  .mono-btn:hover .brk-l { transform: translateX(-5px); }
+  .mono-btn:hover .brk-r { transform: translateX(5px); }
+
+  .cta-pill {
+    position: absolute;
+    right: var(--pad);
+    bottom: clamp(22px, calc(38 * var(--u)), 48px);
+    height: max(46px, calc(50 * var(--u)));
+    padding: 0 max(22px, calc(32 * var(--u)));
+    border-radius: 999px;
+    background: rgba(66, 48, 41, 0.56);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: inset 0 0 0 1px rgba(255, 217, 194, 0.72), 0 0 24px rgba(255, 190, 150, 0.14);
+    font-size: clamp(14px, calc(17 * var(--u)), 20px);
+    letter-spacing: 0.01em;
+    z-index: 15;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.9s var(--ease) 0.25s, transform 0.9s var(--ease) 0.25s, background 0.3s ease, box-shadow 0.3s ease;
+  }
+  body.entered .cta-pill {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .cta-pill:hover {
+    background: rgba(94, 66, 54, 0.72);
+    box-shadow: inset 0 0 0 1px var(--glow), 0 0 32px rgba(255, 196, 154, 0.3);
+  }
+
+  /* Scroll hint */
+  .scroll-cue {
+    position: absolute;
+    left: var(--pad);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Azeret Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--soft);
+    opacity: 0.72;
+    transition: opacity 0.5s ease;
+  }
+  .scroll-cue.hidden { opacity: 0; pointer-events: none; }
+  .scroll-cue-line {
+    width: 1px;
+    height: 44px;
+    background: linear-gradient(to bottom, var(--glow), transparent);
+    animation: pulseLine 2.1s infinite ease-in-out;
+  }
+  @keyframes pulseLine {
+    0%, 100% { transform: scaleY(0.5); opacity: 0.35; }
+    50% { transform: scaleY(1); opacity: 1; }
+  }
+
+  /* Start Again button at finale */
+  .start-again {
+    position: absolute;
+    left: 50%;
+    top: 67%;
+    transform: translate(-50%, -50%);
+    z-index: 16;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s var(--ease);
+  }
+  .start-again.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 3D Leader Labels & Interactive Hotspots */
+  .label-item {
+    position: absolute;
+    font-family: 'Azeret Mono', monospace;
+    font-size: clamp(10.5px, calc(13.5 * var(--u)), 16px);
+    letter-spacing: 0.085em;
+    color: var(--text);
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-shadow: 0 0 10px rgba(18, 14, 13, 0.96);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.45s var(--ease), color 0.3s ease;
+  }
+  .label-item.visible { opacity: 1; }
+  .label-item.interactive {
+    pointer-events: auto;
+    padding: 6px 4px;
+    border-bottom: 1px solid transparent;
+  }
+  .label-item.interactive:hover,
+  .label-item.interactive.active {
+    color: var(--glow);
+    border-bottom-color: var(--glow);
+  }
+
+  .hotspot {
+    position: absolute;
+    width: clamp(34px, calc(48 * var(--u)), 56px);
+    height: clamp(34px, calc(48 * var(--u)), 56px);
+    margin-left: calc(-0.5 * clamp(34px, calc(48 * var(--u)), 56px));
+    margin-top: calc(-0.5 * clamp(34px, calc(48 * var(--u)), 56px));
+    border-radius: 50%;
+    border: 1px solid rgba(255, 217, 194, 0.72);
+    background: rgba(255, 217, 194, 0.08);
+    z-index: 9;
+    opacity: 0;
+    transform: scale(0.45);
+    pointer-events: none;
+    transition: opacity 0.45s var(--ease), transform 0.45s var(--ease), background 0.3s ease, box-shadow 0.3s ease;
+  }
+  .hotspot.visible {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+  }
+  .hotspot:hover, .hotspot.active {
+    transform: scale(1.18);
+    background: rgba(255, 217, 194, 0.24);
+    box-shadow: 0 0 22px rgba(255, 196, 154, 0.45);
+  }
+  .hotspot::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: var(--glow);
+  }
+
+  /* Discipline status toast in Section 3 */
+  .ring-readout {
+    position: absolute;
+    left: 50%;
+    top: 15%;
+    transform: translateX(-50%);
+    font-family: 'Azeret Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    color: var(--glow);
+    background: rgba(34, 24, 21, 0.72);
+    border: 1px solid rgba(255, 217, 194, 0.3);
+    padding: 8px 16px;
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s var(--ease);
+    white-space: nowrap;
+  }
+  .ring-readout.visible { opacity: 1; }
+
+  /* Floating Panels (Reel / Specs & Book) */
+  .panel {
+    position: absolute;
+    bottom: clamp(82px, calc(106 * var(--u)), 124px);
+    width: min(420px, calc(100vw - 2 * var(--pad)));
+    padding: 24px 26px;
+    border-radius: 26px;
+    background: var(--panel-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: inset 0 0 0 1px rgba(255, 226, 206, 0.24), 0 28px 70px rgba(0, 0, 0, 0.6);
+    z-index: 25;
+    opacity: 0;
+    transform: translateY(20px);
+    filter: blur(6px);
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.45s var(--ease), transform 0.5s var(--ease), filter 0.45s var(--ease), visibility 0.45s;
+  }
+  .panel.open {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .panel-center {
+    left: 50%;
+    transform: translate(-50%, 20px);
+  }
+  .panel-center.open {
+    transform: translate(-50%, 0);
+  }
+  .panel-right {
+    right: var(--pad);
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .panel-title {
+    font-family: 'Azeret Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--glow);
+  }
+  .panel-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--soft);
+    background: rgba(255, 226, 206, 0.08);
+    transition: background 0.25s, color 0.25s;
+  }
+  .panel-close:hover { background: rgba(255, 226, 206, 0.2); color: var(--text); }
+
+  .spec-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(244, 226, 212, 0.1);
+    font-size: 13.5px;
+  }
+  .spec-row:last-of-type { border-bottom: 0; }
+  .spec-k {
+    font-family: 'Azeret Mono', monospace;
+    font-size: 11.5px;
+    color: var(--soft);
+    letter-spacing: 0.06em;
+  }
+  .spec-v {
+    text-align: right;
+    color: var(--text);
+  }
+
+  .placeholder-note {
+    margin-top: 14px;
+    font-family: 'Azeret Mono', monospace;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: rgba(201, 186, 176, 0.72);
+  }
+
+  .qa-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .qa-btn {
+    text-align: left;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(255, 226, 206, 0.07);
+    border: 1px solid rgba(255, 226, 206, 0.14);
+    font-size: 13.5px;
+    color: var(--text);
+    transition: background 0.25s, border-color 0.25s;
+  }
+  .qa-btn:hover, .qa-btn.active {
+    background: rgba(255, 217, 194, 0.16);
+    border-color: rgba(255, 217, 194, 0.5);
+  }
+  .qa-answer {
+    min-height: 62px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--soft);
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(12, 9, 8, 0.45);
+  }
+  .mail-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    font-family: 'Azeret Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--glow);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(255, 217, 194, 0.45);
+    padding-bottom: 2px;
+  }
+
+  /* Slim custom scrollbar */
+  .scrollbar-track {
+    position: fixed;
+    top: 12vh;
+    bottom: 12vh;
+    right: 10px;
+    width: 14px;
+    z-index: 18;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+  }
+  .scrollbar-thumb {
+    width: 3px;
+    height: 60px;
+    border-radius: 3px;
+    background: rgba(255, 226, 206, 0.55);
+    transform: translateY(0);
+    transition: background 0.25s;
+  }
+  .scrollbar-track:hover .scrollbar-thumb { background: var(--glow); }
+
+  /* Loading curtain */
+  .loader {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+    transition: opacity 0.7s var(--ease), visibility 0.7s;
+  }
+  .loader.done {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .loader svg {
+    width: 132px;
+    height: 132px;
+    animation: spinSlow 2.8s linear infinite;
+  }
+  @keyframes spinSlow {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Mobile / Portrait layout */
+  @media (max-aspect-ratio: 95/100), (max-width: 768px) {
+    :root {
+      --u: min(calc(100vw / 390), calc(100svh / 844));
+      --pad: clamp(16px, calc(20 * var(--u)), 28px);
+    }
+    .menu-pill {
+      width: 132px;
+      height: 44px;
+      padding: 0 16px;
+      font-size: 13px;
+    }
+    .brand { font-size: 15px; letter-spacing: 0.14em; }
+    .sound-btn span { display: none; }
+    .headline-block {
+      left: var(--pad);
+      right: var(--pad);
+      bottom: 148px;
+      max-width: none;
+    }
+    .story-h {
+      font-size: clamp(28px, 8.2vw, 44px);
+      white-space: normal;
+    }
+    .side-copy-block {
+      left: var(--pad);
+      right: var(--pad);
+      top: auto;
+      bottom: 86px;
+      transform: none;
+      width: auto;
+    }
+    .story-p {
+      left: 0;
+      right: auto;
+      top: auto;
+      bottom: 0;
+      font-size: 14px;
+    }
+    .bottom-center {
+      left: var(--pad);
+      transform: none;
+      bottom: 22px;
+    }
+    .cta-pill {
+      bottom: 22px;
+      height: 44px;
+      padding: 0 20px;
+      font-size: 13.5px;
+    }
+    .scroll-cue { display: none; }
+    .panel-center, .panel-right {
+      left: var(--pad);
+      right: var(--pad);
+      transform: translateY(20px);
+      width: auto;
+      bottom: 82px;
+    }
+    .panel-center.open, .panel-right.open {
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .loader svg, .scroll-cue-line { animation: none; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="loader" id="loader" aria-hidden="true">
+    <svg viewBox="0 0 150 150">
+      <circle cx="75" cy="75" r="24" fill="none" stroke="#ffd9c2" stroke-width="1" opacity="0.85" />
+      <circle cx="75" cy="75" r="44" fill="none" stroke="#ffd9c2" stroke-width="1" stroke-dasharray="6 8" opacity="0.55" />
+      <circle cx="75" cy="75" r="66" fill="none" stroke="#ffd9c2" stroke-width="1" stroke-dasharray="2 10" opacity="0.35" />
+    </svg>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="fallback-visual" aria-hidden="true"><div class="fallback-ring"></div></div>
+    <canvas id="scene" role="img" aria-label="Interactive 3D anamorphic cinema prime lens representing Himanshu's video editing and motion design portfolio"></canvas>
+
+    <!-- Scroll Arc Overlay -->
+    <svg class="arc-layer" id="arcSvg" aria-hidden="true">
+      <circle id="arcTrack" fill="none" stroke="rgba(255,217,194,0.08)" stroke-width="1" />
+      <circle id="arcPath" fill="none" stroke="#ffd9c2" stroke-width="1.5" stroke-linecap="round" opacity="0" />
+      <circle id="arcTip" r="3" fill="#ffd9c2" opacity="0" />
+    </svg>
+
+    <!-- Dynamic 3D Leader Lines -->
+    <svg class="leaders-svg" id="leadersSvg" aria-hidden="true"></svg>
+
+    <div class="grain" aria-hidden="true"></div>
+
+    <div class="ui">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="menu-wrap">
+          <button class="menu-pill" id="menuBtn" aria-expanded="false" aria-controls="menuDropdown">
+            <span>MENU</span>
+            <span class="dots-grid" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </span>
+          </button>
+          <nav class="menu-dropdown" id="menuDropdown" aria-label="Portfolio chapters">
+            <div class="menu-divider"></div>
+            <div class="menu-links">
+              <button class="menu-link" data-jump="0">01 — Opening</button>
+              <button class="menu-link" data-jump="0.30">02 — Craft &amp; Pace</button>
+              <button class="menu-link" data-jump="0.56">03 — Disciplines</button>
+              <button class="menu-link" data-jump="0.82">04 — Inside the Cut</button>
+            </div>
+            <button class="menu-specs-btn" id="menuReelBtn">[ VIEW REEL &amp; SPECS ]</button>
+          </nav>
+        </div>
+
+        <button class="sound-btn" id="soundBtn" aria-pressed="false" aria-label="Toggle ambient studio sound">
+          <span>Sound</span>
+          <svg class="sound-wave" viewBox="0 0 32 16" aria-hidden="true">
+            <path id="wavePath" d="M 1 8 L 31 8" />
+          </svg>
+        </button>
+
+        <a href="#top" class="brand" id="brandHome" aria-label="Himanshu Studio home">
+          <svg class="brand-mark" viewBox="0 0 26 18" aria-hidden="true">
+            <circle cx="3" cy="3" r="1.9" fill="#ffd9c2" />
+            <circle cx="13" cy="3" r="1.9" fill="#ffd9c2" />
+            <circle cx="23" cy="3" r="1.9" fill="#ffd9c2" />
+            <circle cx="3" cy="15" r="1.9" fill="#ffd9c2" />
+            <circle cx="13" cy="15" r="1.9" fill="#ffd9c2" />
+            <circle cx="23" cy="15" r="1.9" fill="#ffd9c2" />
+          </svg>
+          <span>HIMANSHU</span>
+        </a>
+      </header>
+
+      <!-- Scroll Cue -->
+      <div class="scroll-cue" id="scrollCue" aria-hidden="true">
+        <span>SCROLL</span>
+        <div class="scroll-cue-line"></div>
+      </div>
+
+      <!-- Ring Readout (Section 3) -->
+      <div class="ring-readout" id="ringReadout" aria-live="polite">RING: EDITING &amp; RETENTION CUTS</div>
+
+      <!-- 3D Pinned Labels & Hotspots -->
+      <div id="labelsLayer"></div>
+
+      <!-- Story Headlines & Side Copy -->
+      <div class="story-copy">
+        <div class="headline-block">
+          <h1 class="story-h" data-sec="0">
+            <span class="eyebrow-tag">VIDEO EDITING &bull; MOTION &bull; 3D</span><br />
+            Frames Built<br />to Hold Attention
+          </h1>
+          <h2 class="story-h" data-sec="1">
+            <span class="eyebrow-tag">02 / CRAFT &amp; RHYTHM</span><br />
+            Cut for Pace,<br />Lit for Mood
+          </h2>
+          <h2 class="story-h" data-sec="2">
+            <span class="eyebrow-tag">03 / INTERACTIVE STACK</span><br />
+            Every Layer<br />Under Control
+          </h2>
+          <h2 class="story-h" data-sec="3">
+            <span class="eyebrow-tag">04 / EXPLODED OPTICS</span><br />
+            Precision Inside<br />Every Sequence
+          </h2>
+        </div>
+
+        <div class="side-copy-block">
+          <p class="story-p" data-sec="0">Dark, cinematic edits and 3D motion crafted for brands and creators.</p>
+          <p class="story-p" data-sec="1">From retention-driven Shorts &amp; Reels to studio-grade title sequences.</p>
+          <p class="story-p" data-sec="2">Tap any glowing ring on the lens to inspect editing, motion, or 3D craft.</p>
+          <p class="story-p" data-sec="3">Optical pacing, sound design, and 3D motion locked to the exact frame.</p>
+        </div>
+      </div>
+
+      <!-- Finale Start Again -->
+      <div class="start-again" id="startAgainWrap">
+        <button class="mono-btn" id="startAgainBtn">
+          <span class="brk brk-l">[</span> START AGAIN <span class="brk brk-r">]</span>
+        </button>
+      </div>
+
+      <!-- Bottom Controls -->
+      <div class="bottom-center">
+        <button class="mono-btn" id="reelBtn" aria-expanded="false" aria-controls="reelPanel">
+          <span class="brk brk-l">[</span> VIEW REEL <span class="brk brk-r">]</span>
+        </button>
+      </div>
+
+      <button class="cta-pill" id="bookBtn" aria-expanded="false" aria-controls="bookPanel">Book a Project</button>
+
+      <!-- Reel & Specs Panel -->
+      <section class="panel panel-center" id="reelPanel" aria-label="Showreel and capabilities" aria-hidden="true">
+        <div class="panel-head">
+          <span class="panel-title">SHOWREEL &amp; STACK</span>
+          <button class="panel-close" data-close="reelPanel" aria-label="Close showreel panel">&times;</button>
+        </div>
+        <div class="spec-row"><span class="spec-k">PRIMARY ROLE</span><span class="spec-v">Video Editor &amp; Motion Designer</span></div>
+        <div class="spec-row"><span class="spec-k">FORMATS</span><span class="spec-v">YouTube Shorts, Reels, Brand Films</span></div>
+        <div class="spec-row"><span class="spec-k">SOFTWARE</span><span class="spec-v">Premiere Pro, After Effects, 3D</span></div>
+        <div class="spec-row"><span class="spec-k">REEL 01</span><span class="spec-v">[Add Your Showreel Link]</span></div>
+        <div class="spec-row"><span class="spec-k">REEL 02</span><span class="spec-v">[Add Short-Form Edits Link]</span></div>
+        <div class="spec-row"><span class="spec-k">TURNAROUND</span><span class="spec-v">[Your Typical Delivery Time]</span></div>
+        <p class="placeholder-note">Preview portfolio card — replace bracketed items with your real YouTube, Instagram, or Behance reel URLs.</p>
+      </section>
+
+      <!-- Book / Ask Panel -->
+      <section class="panel panel-right" id="bookPanel" aria-label="Project inquiries" aria-hidden="true">
+        <div class="panel-head">
+          <span class="panel-title">WORK WITH HIMANSHU</span>
+          <button class="panel-close" data-close="bookPanel" aria-label="Close inquiry panel">&times;</button>
+        </div>
+        <div class="qa-list">
+          <button class="qa-btn" data-qa="0">What kind of edits do you specialize in?</button>
+          <button class="qa-btn" data-qa="1">Can you handle 3D motion &amp; sound design too?</button>
+          <button class="qa-btn" data-qa="2">How do we start a project together?</button>
+        </div>
+        <div class="qa-answer" id="qaAnswer">Pick a question above or send your brief directly.</div>
+        <a class="mail-link" href="mailto:[your-email@example.com]?subject=Video%20Editing%20%2F%20Motion%20Project">EMAIL: [your-email@example.com] &rarr;</a>
+      </section>
+    </div>
+  </div>
+
+  <!-- Slim Custom Scrollbar -->
+  <div class="scrollbar-track" id="scrollTrack" aria-hidden="true">
+    <div class="scrollbar-thumb" id="scrollThumb"></div>
+  </div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.scrollTo(0, 0);
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/* -------------------------------------------------------
+   Monotone cubic curve helper (from stage.js)
+------------------------------------------------------- */
+function curve(list) {
+  const n = list.length;
+  const x = list.map(k => k[0]);
+  const y = list.map(k => k[1]);
+  const d = [];
+  const m = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) d[i] = (y[i + 1] - y[i]) / (x[i + 1] - x[i]);
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] <= 0) continue;
+    const a = x[i] - x[i - 1], b = x[i + 1] - x[i];
+    m[i] = (3 * (a + b)) / ((2 * b + a) / d[i - 1] + (b + 2 * a) / d[i]);
+  }
+  return (p) => {
+    if (p <= x[0]) return y[0];
+    if (p >= x[n - 1]) return y[n - 1];
+    let i = 0;
+    while (p > x[i + 1]) i++;
+    const h = x[i + 1] - x[i], t = (p - x[i]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * y[i] + (t3 - 2 * t2 + t) * h * m[i] + (3 * t2 - 2 * t3) * y[i + 1] + (t3 - t2) * h * m[i + 1];
+  };
+}
+
+function screenPoint(camera, width, height, worldVec) {
+  const v = worldVec.clone().project(camera);
+  return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height, front: v.z < 1 };
+}
+
+/* -------------------------------------------------------
+   Procedural Studio Environment Map (warm espresso + copper softboxes)
+------------------------------------------------------- */
+function createStudioEnv(renderer) {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x16100e);
+
+  const addPanel = (color, intensity, w, h, pos, lookAt) => {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    mesh.position.set(...pos);
+    mesh.lookAt(...lookAt);
+    envScene.add(mesh);
+  };
+
+  // Key warm softbox upper-left
+  addPanel(0xfff1e4, 6.2, 12, 7, [-8, 9, 8], [0, 0, 0]);
+  // Copper accent strip right
+  addPanel(0xffb480, 5.4, 4, 14, [11, 2, -2], [0, 0, 0]);
+  // Cool anamorphic cyan-slate glint left-rear (gives lens glass authentic multi-coating reflection)
+  addPanel(0x7cc8e8, 3.6, 5, 10, [-10, -1, -7], [0, 0, 0]);
+  // Overhead cinema rim strip
+  addPanel(0xffdfc8, 4.5, 14, 2.2, [0, 12, -5], [0, 0, 0]);
+  // Subtle warm floor bounce
+  addPanel(0x4a2f24, 1.4, 16, 16, [0, -10, 0], [0, 0, 0]);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const rt = pmrem.fromScene(envScene, 0.035);
+  pmrem.dispose();
+  return rt.texture;
+}
+
+/* -------------------------------------------------------
+   Procedural Knurled Gear Ring & Witness Marks Textures
+------------------------------------------------------- */
+function makeKnurlBump() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#404040';
+  ctx.fillRect(0, 0, 512, 64);
+  for (let x = 0; x < 512; x += 6) {
+    ctx.fillStyle = '#e8e8e8';
+    ctx.fillRect(x, 6, 3, 52);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 1);
+  return tex;
+}
+
+function makeScaleTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#181414';
+  ctx.fillRect(0, 0, 1024, 128);
+
+  ctx.strokeStyle = '#e3a87c';
+  ctx.fillStyle = '#f4efea';
+  ctx.font = '500 22px "Azeret Mono", monospace';
+  ctx.textAlign = 'center';
+
+  const marks = ['T1.4', '2.0', '2.8', '4', '5.6', '8', '11', '16', '22', '50MM', 'ANAMORPHIC', '1.8X'];
+  for (let i = 0; i < 64; i++) {
+    const x = (i / 64) * 1024;
+    const major = i % 4 === 0;
+    ctx.lineWidth = major ? 2.5 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, 90);
+    ctx.lineTo(x, major ? 58 : 74);
+    ctx.stroke();
+    if (major && marks[(i / 4) % marks.length]) {
+      ctx.fillText(marks[(i / 4) % marks.length], x, 44);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
+/* -------------------------------------------------------
+   Build the 3D Anamorphic Cinema Prime Lens (Explodable)
+------------------------------------------------------- */
+function buildCinemaLens() {
+  const root = new THREE.Group();
+
+  const knurlBump = makeKnurlBump();
+  const scaleTex = makeScaleTexture();
+
+  // Materials
+  const matteBlack = new THREE.MeshPhysicalMaterial({
+    color: 0x1b1716,
+    metalness: 0.72,
+    roughness: 0.36,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.4,
+    envMapIntensity: 1.15
+  });
+
+  const satinTitanium = new THREE.MeshPhysicalMaterial({
+    color: 0x4b433f,
+    metalness: 0.92,
+    roughness: 0.26,
+    envMapIntensity: 1.35
+  });
+
+  const champagneCopper = new THREE.MeshPhysicalMaterial({
+    color: 0xe3b38d,
+    metalness: 0.95,
+    roughness: 0.22,
+    envMapIntensity: 1.4
+  });
+
+  const knurledMetal = new THREE.MeshPhysicalMaterial({
+    color: 0x262120,
+    metalness: 0.85,
+    roughness: 0.32,
+    bumpMap: knurlBump,
+    bumpScale: 0.045,
+    envMapIntensity: 1.2
+  });
+
+  const barrelScaleMat = new THREE.MeshPhysicalMaterial({
+    map: scaleTex,
+    metalness: 0.45,
+    roughness: 0.38,
+    clearcoat: 0.3,
+    envMapIntensity: 1.0
+  });
+
+  const coatedGlass = new THREE.MeshPhysicalMaterial({
+    color: 0x8ecae6,
+    metalness: 0.08,
+    roughness: 0.05,
+    transmission: 0.86,
+    thickness: 0.65,
+    ior: 1.52,
+    iridescence: 0.95,
+    iridescenceIOR: 1.38,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.7,
+    transparent: true,
+    opacity: 0.92
+  });
+
+  // 1. FRONT HOOD & FILTER RING (slides forward on explode)
+  const frontHood = new THREE.Group();
+  const hoodProfile = [
+    new THREE.Vector2(1.26, 0.0),
+    new THREE.Vector2(1.38, 0.08),
+    new THREE.Vector2(1.42, 0.58),
+    new THREE.Vector2(1.34, 0.62),
+    new THREE.Vector2(1.22, 0.56),
+    new THREE.Vector2(1.18, 0.04)
+  ];
+  const hoodGeo = new THREE.LatheGeometry(hoodProfile, 72);
+  hoodGeo.rotateX(Math.PI / 2);
+  const hoodMesh = new THREE.Mesh(hoodGeo, matteBlack);
+  frontHood.add(hoodMesh);
+
+  // Signature copper front beauty ring
+  const beautyRing = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.032, 20, 72), champagneCopper);
+  beautyRing.position.z = 0.58;
+  frontHood.add(beautyRing);
+  frontHood.position.z = 1.15;
+  root.add(frontHood);
+
+  // 2. FRONT MULTI-COATED GLASS ELEMENT
+  const frontGlassGroup = new THREE.Group();
+  const frontGlassGeo = new THREE.SphereGeometry(1.26, 56, 32, 0, Math.PI * 2, 0, Math.PI * 0.34);
+  frontGlassGeo.rotateX(Math.PI / 2);
+  const frontGlass = new THREE.Mesh(frontGlassGeo, coatedGlass);
+  frontGlass.position.z = -0.52;
+  frontGlassGroup.add(frontGlass);
+
+  const glassBezel = new THREE.Mesh(new THREE.TorusGeometry(1.13, 0.04, 18, 64), satinTitanium);
+  glassBezel.position.z = 0.08;
+  frontGlassGroup.add(glassBezel);
+  frontGlassGroup.position.z = 1.02;
+  root.add(frontGlassGroup);
+
+  // 3. FOCUS BARREL (Middle Front — holds witness marks & focus gear)
+  const focusBarrel = new THREE.Group();
+  const focusCylinder = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.24, 0.85, 72, 1, true), barrelScaleMat);
+  focusCylinder.rotation.x = Math.PI / 2;
+  focusBarrel.add(focusCylinder);
+
+  const focusGear = new THREE.Mesh(new THREE.CylinderGeometry(1.30, 1.30, 0.34, 72), knurledMetal);
+  focusGear.rotation.x = Math.PI / 2;
+  focusGear.position.z = 0.28;
+  focusBarrel.add(focusGear);
+
+  const focusAccent = new THREE.Mesh(new THREE.TorusGeometry(1.27, 0.022, 16, 72), champagneCopper);
+  focusAccent.position.z = -0.40;
+  focusBarrel.add(focusAccent);
+
+  // Glowing index dot on barrel
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0xffd9c2 });
+  const focusDot = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 16), dotMat);
+  focusDot.position.set(0, 1.26, -0.18);
+  focusBarrel.add(focusDot);
+
+  focusBarrel.position.z = 0.56;
+  root.add(focusBarrel);
+
+  // 4. 9-BLADE MECHANICAL IRIS DIAPHRAGM (exposed when exploded)
+  const irisGroup = new THREE.Group();
+  const irisRing = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.06, 18, 64), champagneCopper);
+  irisGroup.add(irisRing);
+
+  const bladeMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2a2321,
+    metalness: 0.9,
+    roughness: 0.28,
+    envMapIntensity: 1.3
+  });
+  const bladeGeo = new THREE.BoxGeometry(0.54, 0.26, 0.022);
+  const blades = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const pivot = new THREE.Group();
+    pivot.rotation.z = a;
+    const b = new THREE.Mesh(bladeGeo, bladeMat);
+    b.position.set(0.62, 0.22, (i % 2) * 0.008);
+    b.rotation.z = 0.42;
+    pivot.add(b);
+    irisGroup.add(pivot);
+    blades.push(b);
+  }
+  irisGroup.position.z = 0.05;
+  root.add(irisGroup);
+
+  // 5. GLOWING ANAMORPHIC OPTICAL CORE (custom animated marble/plasma shader)
+  const coreGroup = new THREE.Group();
+  const coreUniforms = {
+    uTime: { value: 0 },
+    uGlow: { value: 0.35 },
+    uFlare: { value: 0 }
+  };
+  const coreMat = new THREE.ShaderMaterial({
+    uniforms: coreUniforms,
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNorm;
+      void main() {
+        vUv = uv;
+        vNorm = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uGlow;
+      uniform float uFlare;
+      varying vec2 vUv;
+      varying vec3 vNorm;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
+      }
+      void main() {
+        vec2 p = (vUv - 0.5) * 3.4;
+        float t = uTime * 0.35;
+        float n = noise(p + vec2(noise(p + t), noise(p - t)));
+        float vein = smoothstep(0.32, 0.72, n);
+        vec3 cream = vec3(1.0, 0.94, 0.87);
+        vec3 copper = vec3(0.92, 0.58, 0.36);
+        vec3 cyan = vec3(0.45, 0.82, 0.95);
+        vec3 col = mix(copper, cream, vein);
+        float rim = pow(1.0 - abs(vNorm.z), 2.0);
+        col = mix(col, cyan, rim * 0.35);
+        float boost = 0.7 + uGlow * 0.95 + uFlare * 1.4;
+        gl_FragColor = vec4(col * boost, 1.0);
+      }
+    `
+  });
+
+  const coreDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.16, 48), coreMat);
+  coreDisc.rotation.x = Math.PI / 2;
+  coreGroup.add(coreDisc);
+
+  // Inner copper housing around core
+  const coreCollar = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.045, 18, 48), champagneCopper);
+  coreGroup.add(coreCollar);
+
+  // Core point light
+  const coreLight = new THREE.PointLight(0xffbe94, 0, 8, 1.6);
+  coreGroup.add(coreLight);
+
+  // Soft additive halo sprite behind core
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = 256; haloCanvas.height = 256;
+  const hctx = haloCanvas.getContext('2d');
+  const grad = hctx.createRadialGradient(128, 128, 6, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255, 214, 180, 0.92)');
+  grad.addColorStop(0.35, 'rgba(227, 150, 102, 0.42)');
+  grad.addColorStop(1, 'rgba(227, 150, 102, 0)');
+  hctx.fillStyle = grad;
+  hctx.fillRect(0, 0, 256, 256);
+  const haloTex = new THREE.CanvasTexture(haloCanvas);
+  const haloSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: haloTex,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false
+  }));
+  haloSprite.scale.set(3.2, 3.2, 1);
+  coreGroup.add(haloSprite);
+
+  coreGroup.position.z = -0.25;
+  root.add(coreGroup);
+
+  // 6. APERTURE & REAR BARREL
+  const rearBarrel = new THREE.Group();
+  const rearMain = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.04, 0.88, 72), matteBlack);
+  rearMain.rotation.x = Math.PI / 2;
+  rearBarrel.add(rearMain);
+
+  const apertureGear = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 0.26, 72), knurledMetal);
+  apertureGear.rotation.x = Math.PI / 2;
+  apertureGear.position.z = 0.14;
+  rearBarrel.add(apertureGear);
+
+  // Rear PL steel mount flange
+  const mountFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.92, 0.24, 56), satinTitanium);
+  mountFlange.rotation.x = Math.PI / 2;
+  mountFlange.position.z = -0.52;
+  rearBarrel.add(mountFlange);
+
+  const mountRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.03, 16, 56), champagneCopper);
+  mountRing.position.z = -0.62;
+  rearBarrel.add(mountRing);
+
+  rearBarrel.position.z = -0.68;
+  root.add(rearBarrel);
+
+  // Anchor markers for 3D-to-2D leader lines & interactive hotspots
+  const anchor = (parent, x, y, z) => {
+    const o = new THREE.Object3D();
+    o.position.set(x, y, z);
+    parent.add(o);
+    return o;
+  };
+
+  const anchors = {
+    optics: anchor(frontHood, 0.9, 0.9, 0.55),
+    barrel: anchor(rearBarrel, -0.95, -0.75, -0.2),
+    ringEdit: anchor(frontHood, -0.2, 1.28, 0.25),
+    ringMotion: anchor(focusBarrel, -0.25, 1.25, 0.1),
+    ring3D: anchor(rearBarrel, -0.2, 1.16, 0.05),
+    core: anchor(coreGroup, 0.0, 0.48, 0.0),
+    iris: anchor(irisGroup, 0.72, -0.65, 0.0)
+  };
+
+  return {
+    root,
+    parts: { frontHood, frontGlassGroup, focusBarrel, irisGroup, coreGroup, rearBarrel },
+    blades,
+    coreUniforms,
+    coreLight,
+    haloSprite,
+    anchors
+  };
+}
+
+/* -------------------------------------------------------
+   Ambient Dust Particles + Subtle Cinema Ring Backdrop
+------------------------------------------------------- */
+function buildAtmosphere() {
+  const group = new THREE.Group();
+  const count = 900;
+  const positions = new Float32Array(count * 3);
+  const phases = new Float32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 2.6 + Math.random() * 6.5;
+    positions[i * 3] = Math.cos(angle) * radius * (1.1 + Math.random() * 0.4);
+    positions[i * 3 + 1] = Math.sin(angle) * radius * 0.72;
+    positions[i * 3 + 2] = -2.0 - Math.random() * 6.0;
+    phases[i] = Math.random() * Math.PI * 2;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+
+  const mat = new THREE.PointsMaterial({
+    color: 0xffd2b3,
+    size: 0.045,
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+
+  const points = new THREE.Points(geo, mat);
+  group.add(points);
+  return { group, points };
+}
+
+/* -------------------------------------------------------
+   Web Audio Ambient Studio Drone (optional, off by default)
+------------------------------------------------------- */
+let audioCtx = null, masterGain = null, filterNode = null, soundOn = false;
+function toggleSound() {
+  const btn = document.getElementById('soundBtn');
+  if (!soundOn) {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+      filterNode = audioCtx.createBiquadFilter();
+      filterNode.type = 'lowpass';
+      filterNode.frequency.value = 680;
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.0001;
+
+      filterNode.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      [110, 164.81, 220.5, 277.18, 329.63].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = freq;
+        const g = audioCtx.createGain();
+        g.gain.value = 0.025 / (idx * 0.35 + 1);
+        osc.connect(g);
+        g.connect(filterNode);
+        osc.start();
+      });
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    masterGain.gain.exponentialRampToValueAtTime(0.35, audioCtx.currentTime + 0.9);
+    soundOn = true;
+    btn.classList.add('on');
+    btn.setAttribute('aria-pressed', 'true');
+  } else {
+    if (masterGain && audioCtx) {
+      masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      masterGain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
+    }
+    soundOn = false;
+    btn.classList.remove('on');
+    btn.setAttribute('aria-pressed', 'false');
+  }
+}
+
+/* -------------------------------------------------------
+   UI Labels & Hotspots Setup
+------------------------------------------------------- */
+const LABELS_SPEC = [
+  { id: 'optics', text: 'ANAMORPHIC OPTICS', range: [0.24, 0.38], anchor: 'optics', side: 'right', ox: 150, oy: -95 },
+  { id: 'barrel', text: '60FPS MOTION CRAFT', range: [0.25, 0.38], anchor: 'barrel', side: 'left', ox: -165, oy: 90 },
+  { id: 'edit', text: 'EDITING & PACING', range: [0.50, 0.64], anchor: 'ringEdit', side: 'left', ox: -185, oy: -105, interactive: true, msg: 'RING 01: RETENTION-ENGINEERED CUTS & RHYTHM', freq: 520, yaw: -0.35 },
+  { id: 'motion', text: 'MOTION GRAPHICS', range: [0.51, 0.64], anchor: 'ringMotion', side: 'left', ox: -195, oy: 0, interactive: true, msg: 'RING 02: KINETIC TYPE, VFX & TITLE SEQUENCES', freq: 980, yaw: -0.18 },
+  { id: 'craft3d', text: '3D ARTISTRY', range: [0.52, 0.64], anchor: 'ring3D', side: 'left', ox: -175, oy: 105, interactive: true, msg: 'RING 03: REAL-TIME 3D & CINEMA LIGHTING', freq: 1450, yaw: 0.08 },
+  { id: 'core', text: 'OPTICAL CORE', range: [0.76, 0.89], anchor: 'core', side: 'left', ox: -155, oy: -110 },
+  { id: 'iris', text: '9-BLADE IRIS', range: [0.77, 0.89], anchor: 'iris', side: 'right', ox: 155, oy: 95 }
+];
+
+const labelsLayer = document.getElementById('labelsLayer');
+const leadersSvg = document.getElementById('leadersSvg');
+const ringReadout = document.getElementById('ringReadout');
+let activeDisciplineYaw = 0;
+let coreFlareTarget = 0;
+
+const labelNodes = LABELS_SPEC.map(spec => {
+  const el = document.createElement(spec.interactive ? 'button' : 'div');
+  el.className = 'label-item' + (spec.interactive ? ' interactive' : '');
+  el.textContent = spec.text;
+  labelsLayer.appendChild(el);
+
+  let hotspot = null;
+  if (spec.interactive) {
+    hotspot = document.createElement('button');
+    hotspot.className = 'hotspot';
+    hotspot.setAttribute('aria-label', spec.text);
+    labelsLayer.appendChild(hotspot);
+
+    const activate = () => {
+      labelNodes.forEach(n => {
+        n.el.classList.remove('active');
+        n.hotspot?.classList.remove('active');
+      });
+      el.classList.add('active');
+      hotspot.classList.add('active');
+      ringReadout.textContent = spec.msg;
+      activeDisciplineYaw = spec.yaw;
+      if (soundOn && filterNode && audioCtx) {
+        filterNode.frequency.exponentialRampToValueAtTime(spec.freq, audioCtx.currentTime + 0.45);
+      }
+    };
+    el.addEventListener('click', activate);
+    hotspot.addEventListener('click', activate);
+  }
+
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  line.setAttribute('fill', 'none');
+  line.setAttribute('stroke', 'rgba(255, 217, 194, 0.58)');
+  line.setAttribute('stroke-width', '1');
+  line.setAttribute('opacity', '0');
+  leadersSvg.appendChild(line);
+
+  const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  dot.setAttribute('r', '2.5');
+  dot.setAttribute('fill', '#ffd9c2');
+  dot.setAttribute('opacity', '0');
+  leadersSvg.appendChild(dot);
+
+  return { spec, el, hotspot, line, dot };
+});
+
+/* -------------------------------------------------------
+   Scroll Choreography Curves (5 Rest Points: 0, .30, .56, .82, 1)
+------------------------------------------------------- */
+const RESTS = [0, 0.30, 0.56, 0.82, 1.0];
+const cRotY = curve([[0, -0.45], [0.30, 0.72], [0.56, 1.32], [0.82, 0.58], [1.0, -0.35]]);
+const cRotX = curve([[0, 0.22], [0.30, -0.14], [0.56, 0.12], [0.82, 0.26], [1.0, 0.08]]);
+const cRotZ = curve([[0, -0.06], [0.30, 0.18], [0.56, -0.22], [0.82, -0.38], [1.0, 0.0]]);
+const cPosX = curve([[0, 0.15], [0.30, 0.35], [0.56, 0.65], [0.82, 0.12], [1.0, 0.0]]);
+const cPosY = curve([[0, 0.18], [0.30, 0.05], [0.56, 0.05], [0.82, 0.12], [1.0, 0.25]]);
+const cScale = curve([[0, 1.08], [0.30, 1.22], [0.56, 1.36], [0.82, 0.96], [1.0, 0.72]]);
+const cExplode = curve([[0, 0], [0.64, 0], [0.82, 1.0], [0.87, 1.0], [0.96, 0], [1.0, 0]]);
+const cIrisOpen = curve([[0, 0.15], [0.56, 0.4], [0.82, 1.0], [1.0, 0.2]]);
+
+/* -------------------------------------------------------
+   Main WebGL Stage Initialization
+------------------------------------------------------- */
+const canvas = document.getElementById('scene');
+const arcTrack = document.getElementById('arcTrack');
+const arcPath = document.getElementById('arcPath');
+const arcTip = document.getElementById('arcTip');
+const scrollThumb = document.getElementById('scrollThumb');
+const scrollTrack = document.getElementById('scrollTrack');
+const scrollCue = document.getElementById('scrollCue');
+const startAgainWrap = document.getElementById('startAgainWrap');
+const wavePath = document.getElementById('wavePath');
+
+const headlines = [...document.querySelectorAll('.story-h')];
+const sideCopies = [...document.querySelectorAll('.story-p')];
+
+const SECTION_RANGES = [
+  [0.00, 0.13],
+  [0.21, 0.41],
+  [0.47, 0.67],
+  [0.72, 0.91]
+];
+
+let renderer, scene, camera, lens, atmo;
+let width = window.innerWidth, height = window.innerHeight;
+let ratio = Math.min(window.devicePixelRatio || 1, 1.75);
+let lost = false;
+
+const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+let scrollP = 0, smoothP = 0, introT = 0;
+let idleTimer = null, autoGlide = null;
+
+function init3D() {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  } catch (err) {
+    document.documentElement.classList.add('no-3d');
+    finishLoader();
+    return false;
+  }
+
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
+
+  scene = new THREE.Scene();
+  scene.environment = createStudioEnv(renderer);
+
+  camera = new THREE.PerspectiveCamera(26, width / height, 0.1, 100);
+  camera.position.set(0, 0, 11.2);
+
+  // Direct lights: warm key + copper rim + subtle cyan optical kicker
+  const keyLight = new THREE.DirectionalLight(0xfff1e6, 1.65);
+  keyLight.position.set(-5, 6, 8);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0xffb585, 2.1);
+  rimLight.position.set(7, 2.5, -4);
+  scene.add(rimLight);
+
+  const cyanKicker = new THREE.DirectionalLight(0x82d2f0, 0.75);
+  cyanKicker.position.set(-6, -3, -5);
+  scene.add(cyanKicker);
+
+  lens = buildCinemaLens();
+  scene.add(lens.root);
+
+  atmo = buildAtmosphere();
+  scene.add(atmo.group);
+
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    document.documentElement.classList.remove('is-3d');
+    document.documentElement.classList.add('no-3d');
+  });
+
+  // Click on canvas flares the glowing core when exploded or toggles gentle pulse
+  canvas.addEventListener('click', () => {
+    coreFlareTarget = 1.0;
+  });
+
+  resize();
+  renderer.render(scene, camera);
+  document.documentElement.classList.add('is-3d');
+  finishLoader();
+  return true;
+}
+
+function finishLoader() {
+  setTimeout(() => {
+    document.getElementById('loader').classList.add('done');
+    document.body.classList.add('entered');
+  }, reducedMotion.matches ? 10 : 280);
+}
+
+function resize() {
+  width = window.innerWidth;
+  height = window.innerHeight;
+  if (renderer && camera) {
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    const portrait = width < height * 0.95;
+    camera.position.z = portrait ? 13.8 : 11.2;
+    camera.updateProjectionMatrix();
+  }
+  updateArcGeometry();
+}
+
+function updateArcGeometry() {
+  const portrait = width < height * 0.95;
+  const r = portrait ? Math.min(height * 0.28, width * 0.41) : height * 0.35;
+  const cx = width * 0.5;
+  const cy = portrait ? height * 0.43 : height * 0.5;
+
+  [arcTrack, arcPath].forEach(c => {
+    c.setAttribute('cx', cx);
+    c.setAttribute('cy', cy);
+    c.setAttribute('r', r);
+  });
+  const circ = 2 * Math.PI * r;
+  arcPath.setAttribute('stroke-dasharray', `${circ}`);
+  arcPath.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
+  arcPath.dataset.circ = circ;
+  arcPath.dataset.cx = cx;
+  arcPath.dataset.cy = cy;
+  arcPath.dataset.r = r;
+}
+
+/* -------------------------------------------------------
+   Scroll & Rest-Point Glide
+------------------------------------------------------- */
+function getScrollProgress() {
+  const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
+  return Math.min(1, Math.max(0, window.scrollY / max));
+}
+
+function scrollToProgress(targetP, duration = 1100) {
+  const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
+  const startY = window.scrollY;
+  const endY = targetP * max;
+  if (reducedMotion.matches) {
+    window.scrollTo(0, endY);
+    return;
+  }
+  const startT = performance.now();
+  autoGlide = { startY, endY, startT, duration };
+}
+
+window.addEventListener('scroll', () => {
+  scrollP = getScrollProgress();
+  if (!autoGlide && !reducedMotion.matches) {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      // Snap gently to nearest rest point if close
+      let nearest = RESTS[0], bestDist = Infinity;
+      for (const r of RESTS) {
+        const d = Math.abs(scrollP - r);
+        if (d < bestDist) { bestDist = d; nearest = r; }
+      }
+      if (bestDist > 0.008 && bestDist < 0.14) {
+        scrollToProgress(nearest, 750);
+      }
+    }, 180);
+  }
+}, { passive: true });
+
+window.addEventListener('wheel', () => { autoGlide = null; }, { passive: true });
+window.addEventListener('touchstart', () => { autoGlide = null; }, { passive: true });
+
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  pointer.tx = (e.clientX / width) * 2 - 1;
+  pointer.ty = (e.clientY / height) * 2 - 1;
+}, { passive: true });
+
+document.addEventListener('pointerleave', () => { pointer.tx = 0; pointer.ty = 0; });
+window.addEventListener('resize', resize);
+
+/* Keyboard rest navigation */
+window.addEventListener('keydown', (e) => {
+  if (['ArrowDown', 'PageDown', ' '].includes(e.key) && document.activeElement === document.body) {
+    e.preventDefault();
+    const next = RESTS.find(r => r > scrollP + 0.03) ?? 1.0;
+    scrollToProgress(next, 1100);
+  } else if (['ArrowUp', 'PageUp'].includes(e.key) && document.activeElement === document.body) {
+    e.preventDefault();
+    const prev = [...RESTS].reverse().find(r => r < scrollP - 0.03) ?? 0.0;
+    scrollToProgress(prev, 1100);
+  } else if (e.key === 'Escape') {
+    closeAllOverlays();
+  }
+});
+
+/* Custom scrollbar click/drag */
+let draggingTrack = false;
+function scrubTrack(clientY) {
+  const rect = scrollTrack.getBoundingClientRect();
+  const f = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+  const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
+  window.scrollTo(0, f * max);
+}
+scrollTrack.addEventListener('pointerdown', (e) => {
+  draggingTrack = true;
+  autoGlide = null;
+  scrollTrack.setPointerCapture(e.pointerId);
+  scrubTrack(e.clientY);
+});
+scrollTrack.addEventListener('pointermove', (e) => { if (draggingTrack) scrubTrack(e.clientY); });
+scrollTrack.addEventListener('pointerup', () => { draggingTrack = false; });
+
+/* -------------------------------------------------------
+   Menus & Panels
+------------------------------------------------------- */
+const menuBtn = document.getElementById('menuBtn');
+const menuDropdown = document.getElementById('menuDropdown');
+const reelBtn = document.getElementById('reelBtn');
+const reelPanel = document.getElementById('reelPanel');
+const bookBtn = document.getElementById('bookBtn');
+const bookPanel = document.getElementById('bookPanel');
+const qaAnswer = document.getElementById('qaAnswer');
+
+const QA_ANSWERS = [
+  'High-retention vertical Shorts & Reels, cinematic brand films, and fast-paced motion design edits built in Premiere Pro and After Effects.',
+  'Yes — custom 3D motion graphics, kinetic typography, colour grading, and rhythmic sound design can be bundled into a single deliverable.',
+  'Send your raw footage or concept brief via email with your target platform and deadline, and we will lock the style frame before the main cut.'
+];
+
+function closeAllOverlays() {
+  menuDropdown.classList.remove('open');
+  menuBtn.setAttribute('aria-expanded', 'false');
+  reelPanel.classList.remove('open');
+  reelPanel.setAttribute('aria-hidden', 'true');
+  reelBtn.setAttribute('aria-expanded', 'false');
+  bookPanel.classList.remove('open');
+  bookPanel.setAttribute('aria-hidden', 'true');
+  bookBtn.setAttribute('aria-expanded', 'false');
+}
+
+menuBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const willOpen = !menuDropdown.classList.contains('open');
+  closeAllOverlays();
+  if (willOpen) {
+    menuDropdown.classList.add('open');
+    menuBtn.setAttribute('aria-expanded', 'true');
+  }
+});
+
+reelBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const willOpen = !reelPanel.classList.contains('open');
+  closeAllOverlays();
+  if (willOpen) {
+    reelPanel.classList.add('open');
+    reelPanel.setAttribute('aria-hidden', 'false');
+    reelBtn.setAttribute('aria-expanded', 'true');
+  }
+});
+
+document.getElementById('menuReelBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeAllOverlays();
+  reelPanel.classList.add('open');
+  reelPanel.setAttribute('aria-hidden', 'false');
+  reelBtn.setAttribute('aria-expanded', 'true');
+});
+
+bookBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const willOpen = !bookPanel.classList.contains('open');
+  closeAllOverlays();
+  if (willOpen) {
+    bookPanel.classList.add('open');
+    bookPanel.setAttribute('aria-hidden', 'false');
+    bookBtn.setAttribute('aria-expanded', 'true');
+  }
+});
+
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.addEventListener('click', () => closeAllOverlays());
+});
+
+document.querySelectorAll('.menu-link').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const jump = parseFloat(btn.dataset.jump);
+    closeAllOverlays();
+    scrollToProgress(jump, 1300);
+  });
+});
+
+document.getElementById('brandHome').addEventListener('click', (e) => {
+  e.preventDefault();
+  closeAllOverlays();
+  scrollToProgress(0, 1200);
+});
+
+document.getElementById('startAgainBtn').addEventListener('click', () => {
+  scrollToProgress(0, 1600);
+});
+
+document.getElementById('soundBtn').addEventListener('click', toggleSound);
+
+document.querySelectorAll('.qa-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.qa-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const txt = QA_ANSWERS[parseInt(btn.dataset.qa, 10)];
+    if (reducedMotion.matches) {
+      qaAnswer.textContent = txt;
+      return;
+    }
+    qaAnswer.textContent = '';
+    let i = 0;
+    const step = () => {
+      i += 2;
+      qaAnswer.textContent = txt.slice(0, i);
+      if (i < txt.length) setTimeout(step, 18);
+    };
+    step();
+  });
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.panel') && !e.target.closest('.menu-wrap') && !e.target.closest('#reelBtn') && !e.target.closest('#bookBtn')) {
+    closeAllOverlays();
+  }
+});
+
+/* -------------------------------------------------------
+   Main Animation Loop
+------------------------------------------------------- */
+let lastTime = performance.now();
+const tmpWorld = new THREE.Vector3();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+  const elapsed = now * 0.001;
+
+  // Auto-glide easing
+  if (autoGlide) {
+    const f = Math.min(1, (now - autoGlide.startT) / autoGlide.duration);
+    const eased = 0.5 - 0.5 * Math.cos(Math.PI * f);
+    window.scrollTo(0, autoGlide.startY + (autoGlide.endY - autoGlide.startY) * eased);
+    scrollP = getScrollProgress();
+    if (f >= 1) autoGlide = null;
+  }
+
+  // Smooth scroll progress
+  const springK = reducedMotion.matches ? 60 : 8.5;
+  smoothP += (scrollP - smoothP) * (1 - Math.exp(-dt * springK));
+  const p = smoothP;
+
+  // Pointer smoothing
+  pointer.x += (pointer.tx - pointer.x) * (1 - Math.exp(-dt * 6));
+  pointer.y += (pointer.ty - pointer.y) * (1 - Math.exp(-dt * 6));
+
+  // Entrance rise
+  introT = Math.min(1, introT + dt * 0.9);
+  const introEase = reducedMotion.matches ? 1 : 1 - Math.pow(1 - introT, 3);
+
+  // Update scrollbar thumb
+  const trackH = scrollTrack.clientHeight - 60;
+  scrollThumb.style.transform = `translateY(${p * trackH}px)`;
+
+  // Scroll cue visibility
+  scrollCue.classList.toggle('hidden', p > 0.04);
+
+  // Section headlines & side copies
+  SECTION_RANGES.forEach(([a, b], idx) => {
+    const show = p >= a && p <= b;
+    headlines[idx].classList.toggle('visible', show);
+    sideCopies[idx].classList.toggle('visible', show);
+  });
+
+  // Ring readout in Section 3
+  ringReadout.classList.toggle('visible', p >= 0.49 && p <= 0.65);
+
+  // Finale button
+  startAgainWrap.classList.toggle('visible', p >= 0.95);
+
+  // Update Scroll Arc SVG
+  const circ = parseFloat(arcPath.dataset.circ || '0');
+  if (circ > 0) {
+    const arcAlpha = Math.min(1, Math.max(0, (p - 0.08) / 0.08));
+    const len = 0.965 * p;
+    arcPath.setAttribute('opacity', (arcAlpha * 0.85).toFixed(3));
+    arcPath.setAttribute('stroke-dashoffset', (circ * (1 - len)).toFixed(2));
+    arcTip.setAttribute('opacity', arcAlpha.toFixed(3));
+
+    const r = parseFloat(arcPath.dataset.r);
+    const cx = parseFloat(arcPath.dataset.cx);
+    const cy = parseFloat(arcPath.dataset.cy);
+    const ang = -Math.PI / 2 + len * Math.PI * 2;
+    arcTip.setAttribute('cx', (cx + Math.cos(ang) * r).toFixed(1));
+    arcTip.setAttribute('cy', (cy + Math.sin(ang) * r).toFixed(1));
+  }
+
+  // Animated sound wave icon
+  if (soundOn && !reducedMotion.matches) {
+    let d = 'M 1 8';
+    for (let x = 1; x <= 31; x += 2) {
+      const env = Math.sin(((x - 1) / 30) * Math.PI);
+      const y = 8 + Math.sin(x * 0.45 - elapsed * 8) * 5.2 * env;
+      d += ` L ${x} ${y.toFixed(1)}`;
+    }
+    wavePath.setAttribute('d', d);
+  } else {
+    wavePath.setAttribute('d', 'M 1 8 L 31 8');
+  }
+
+  if (!renderer || lost || !lens) return;
+
+  const portrait = width < height * 0.95;
+
+  // Pose the 3D Cinema Lens
+  const idleSway = reducedMotion.matches ? 0 : Math.sin(elapsed * 1.1) * 0.045;
+  const idleBob = reducedMotion.matches ? 0 : Math.sin(elapsed * 1.35) * 0.06;
+
+  // Decay core flare & discipline yaw outside section 3
+  coreFlareTarget *= Math.exp(-dt * 3.2);
+  if (p < 0.48 || p > 0.66) activeDisciplineYaw *= Math.exp(-dt * 5);
+
+  lens.root.position.x = (portrait ? 0 : cPosX(p)) + pointer.x * 0.14;
+  lens.root.position.y = cPosY(p) + (portrait ? 0.85 : 0) + idleBob - (1 - introEase) * 2.2;
+  lens.root.rotation.y = cRotY(p) + activeDisciplineYaw + pointer.x * 0.22 + idleSway;
+  lens.root.rotation.x = cRotX(p) + pointer.y * 0.14;
+  lens.root.rotation.z = cRotZ(p);
+
+  const s = cScale(p) * (portrait ? 0.82 : 1.0);
+  lens.root.scale.setScalar(s);
+
+  // Exploded Optics Animation (Section 4)
+  const ex = cExplode(p);
+  const floatWave = reducedMotion.matches ? 0 : Math.sin(elapsed * 1.4) * 0.03 * ex;
+  lens.parts.frontHood.position.z = 1.15 + ex * 1.65 + floatWave;
+  lens.parts.frontGlassGroup.position.z = 1.02 + ex * 1.05 - floatWave;
+  lens.parts.focusBarrel.position.z = 0.56 + ex * 0.48;
+  lens.parts.irisGroup.position.z = 0.05 + ex * 0.04 + floatWave * 0.5;
+  lens.parts.coreGroup.position.z = -0.25 - ex * 0.45;
+  lens.parts.rearBarrel.position.z = -0.68 - ex * 1.25 - floatWave;
+
+  // Mechanical 9-blade iris rotation
+  const irisAmt = cIrisOpen(p);
+  lens.blades.forEach(b => {
+    b.rotation.z = 0.42 - irisAmt * 0.28;
+  });
+  lens.parts.irisGroup.rotation.z = elapsed * 0.15 * ex;
+
+  // Core shader glow & light
+  lens.coreUniforms.uTime.value = elapsed;
+  lens.coreUniforms.uGlow.value = 0.25 + ex * 0.95;
+  lens.coreUniforms.uFlare.value = coreFlareTarget;
+  lens.coreLight.intensity = ex * 3.8 + coreFlareTarget * 4.5;
+  lens.haloSprite.material.opacity = 0.12 + ex * 0.65 + coreFlareTarget * 0.4;
+  const hs = 2.6 + ex * 1.4 + coreFlareTarget * 0.9;
+  lens.haloSprite.scale.set(hs, hs, 1);
+
+  // Subtle particle drift
+  atmo.points.rotation.z = elapsed * 0.025;
+  atmo.points.position.x = -pointer.x * 0.25;
+  atmo.points.position.y = pointer.y * 0.18;
+
+  lens.root.updateMatrixWorld(true);
+
+  // Update 3D-pinned labels, hotspots & leader lines
+  labelNodes.forEach(({ spec, el, hotspot, line, dot }) => {
+    const show = p >= spec.range[0] && p <= spec.range[1];
+    el.classList.toggle('visible', show);
+    if (hotspot) hotspot.classList.toggle('visible', show);
+
+    if (!show) {
+      line.setAttribute('opacity', '0');
+      dot.setAttribute('opacity', '0');
+      return;
+    }
+
+    lens.anchors[spec.anchor].getWorldPosition(tmpWorld);
+    const pt = screenPoint(camera, width, height, tmpWorld);
+
+    if (hotspot) {
+      hotspot.style.left = `${pt.x.toFixed(1)}px`;
+      hotspot.style.top = `${pt.y.toFixed(1)}px`;
+    }
+
+    const scaleOffset = portrait ? 0.55 : 1;
+    let tx = pt.x + spec.ox * scaleOffset;
+    let ty = pt.y + spec.oy * scaleOffset;
+
+    // Keep labels safely inside viewport
+    tx = Math.max(20, Math.min(width - 170, tx));
+    ty = Math.max(84, Math.min(height - 170, ty));
+
+    el.style.left = `${tx.toFixed(1)}px`;
+    el.style.top = `${ty.toFixed(1)}px`;
+
+    const elRect = el.getBoundingClientRect();
+    const startX = spec.side === 'left' ? elRect.right + 10 : elRect.left - 10;
+    const startY = elRect.top + elRect.height * 0.5;
+    const elbowX = startX + (spec.side === 'left' ? 24 : -24);
+
+    line.setAttribute('points', `${startX.toFixed(1)},${startY.toFixed(1)} ${elbowX.toFixed(1)},${startY.toFixed(1)} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+    line.setAttribute('opacity', '0.78');
+    dot.setAttribute('cx', pt.x.toFixed(1));
+    dot.setAttribute('cy', pt.y.toFixed(1));
+    dot.setAttribute('opacity', '0.95');
+  });
+
+  renderer.render(scene, camera);
+}
+
+init3D();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
